@@ -9,6 +9,7 @@
 - [WireGuard на VPS: WG-Easy v15 и доступ к домашней сети](docs/vps-to-keenetic-via-wg-easy.md) — WG-Easy v15.5.0 в host network mode, интерфейс wg1, UDP/443, nftables-изоляция клиентов, автоприменение правил после перезапуска Docker и диагностика.
 - [Первоначальная настройка подключения](docs/initial-connection-setup.md) — пошаговая установка чистого WG-Easy v15.5.0 на Ubuntu 26.04 LTS без переноса настроек и создания пиров.
 - [Публикация домашних сервисов через HTTPS на VPS](docs/vps-media-services-https.md) — Nginx reverse proxy, таблица внешних и внутренних портов, Basic Auth, TLS и переадресация на домашнем маршрутизаторе.
+- [Замена публичного IP VPS без смены домена](docs/change-public-ip.md) — поэтапное добавление нового IPv4, проверки до переключения DNS, WireGuard/WG-Easy, Gluetun и MTProto, отвязка старого IP и план отката.
 - [Fail2ban: защита SSH на VPS](docs/fail2ban.md) — назначение, фактические параметры jail `sshd`, backend systemd, действие nftables, этапы установки, проверки и безопасная эксплуатация. Fail2ban установлен на обоих VPS.
 - [Ограничение размера системного журнала](docs/vps-logging.md) — настройки journald, применённые на назначенном новом VPS, порядок установки, проверки и осторожной очистки старых записей.
 - [Дорожная карта настройки VPS](docs/roadmap.md) — текущее состояние защиты SSH и дальнейшие этапы, включая возможное внедрение Ansible + Restic.
