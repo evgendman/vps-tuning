@@ -1,6 +1,6 @@
 # WireGuard на VPS: WG-Easy v15 и доступ к домашней сети
 
-**Статус:** конфигурация WG-Easy v15.5.0 проверена на 2026-11-27; архитектура дополнительно воспроизведена на втором чистом VPS.
+**Статус:** конфигурация WG-Easy v15.5.0 проверена на 2026-11-27; архитектура дополнительно воспроизведена на втором чистом VPS. На текущем основном VPS фактический WireGuard-интерфейс называется `edge0`.
 
 Документ описывает серверную архитектуру и эксплуатацию. Публичный IP, имя сайта, список клиентов, их имена и адреса намеренно не приводятся: эти сведения относятся к частной конфигурации, а не к инструкции по настройке VPS. В примерах внешнее имя обозначено как `<PUBLIC_HOST>`.
 
@@ -8,14 +8,14 @@
 
 ## 1. Архитектура
 
-WireGuard работает непосредственно в сетевом пространстве имён хоста VPS. Контейнер WG-Easy управляет интерфейсом хоста `wg1`, а не создаёт отдельный Docker bridge:
+WireGuard работает непосредственно в сетевом пространстве имён хоста VPS. Контейнер WG-Easy управляет интерфейсом хоста `edge0`, а не создаёт отдельный Docker bridge:
 
 ~~~text
 WireGuard-клиенты
        |
        | UDP/443
        v
-Хост VPS: интерфейс wg1
+Хост VPS: интерфейс edge0
        |
        +---- выход клиентов в Интернет через eth0
        |
@@ -24,7 +24,7 @@ WireGuard-клиенты
                     v
              Домашняя LAN и сервисы
 
-Nginx на VPS --- HTTPS reverse proxy --- wg1 --- домашний маршрутизатор
+Nginx на VPS --- HTTPS reverse proxy --- edge0 --- домашний маршрутизатор
        |
        +---- локальный upstream WG-Easy Web UI
 ~~~
@@ -32,11 +32,13 @@ Nginx на VPS --- HTTPS reverse proxy --- wg1 --- домашний маршру
 Основные свойства схемы:
 
 - WG-Easy v15.5.0 использует `network_mode: host`.
-- WireGuard-интерфейс называется `wg1` и слушает UDP/443.
+- На текущем основном VPS WireGuard-интерфейс называется `edge0` и слушает UDP/443.
 - Отдельный Docker bridge, port mapping для WireGuard и маршрут через IP контейнера не используются.
 - Внутреннее адресное пространство WireGuard и параметры клиентов хранятся в локальной базе WG-Easy; их не следует публиковать.
 - На VPS включена IPv4-маршрутизация.
 - IPv6 для WG-Easy отключён; клиентские профили используют IPv4.
+
+> В старых заметках и первоначальных примерах может встречаться имя `wg1`. Для текущего основного VPS использовать `edge0`; перед копированием любой команды проверять фактическое имя через `ip -brief address` и `wg show interfaces`.
 
 ## 2. Docker Compose
 
@@ -62,7 +64,7 @@ services:
       INSECURE: "false"
       DISABLE_IPV6: "true"
       TRUSTED_PROXIES: "127.0.0.1"
-      WG_INTERFACE: "wg1"
+      WG_INTERFACE: "edge0"
 
     volumes:
       - ./config:/etc/wireguard
@@ -85,16 +87,16 @@ sudo docker compose ps
 ### Где хранятся данные
 
 - База WG-Easy: `/opt/edge-gateway/config/wg-easy.db`.
-- Сгенерированный WireGuard-конфиг: `/opt/edge-gateway/config/wg1.conf`.
+- Сгенерированный WireGuard-конфиг: `/opt/edge-gateway/config/edge0.conf` (проверять фактическое имя файла в каталоге конфигурации перед операциями).
 - Compose: `/opt/edge-gateway/compose.yaml`.
 
-База SQLite содержит закрытые ключи клиентов и другие чувствительные данные. Файлы конфигурации имеют ограниченные права доступа. Не редактировать сгенерированный `wg1.conf` вручную: изменения интерфейса и клиентов следует выполнять через WG-Easy Admin Panel.
+База SQLite содержит закрытые ключи клиентов и другие чувствительные данные. Файлы конфигурации имеют ограниченные права доступа. Не редактировать сгенерированный конфиг интерфейса вручную: изменения интерфейса и клиентов следует выполнять через WG-Easy Admin Panel.
 
 ## 3. Параметры WireGuard и Web UI
 
 ### WireGuard
 
-- Интерфейс: `wg1`.
+- Интерфейс текущего основного VPS: `edge0`.
 - Транспортный порт сервера: UDP/443.
 - Внешний endpoint в клиентском профиле имеет форму `<PUBLIC_HOST>:443`.
 - Глобальный IPv4 Allowed IPs для full-tunnel профилей: `0.0.0.0/0`.
@@ -125,9 +127,9 @@ WG-Easy создаёт штатные правила NAT для выхода VPN
 
 | Комментарий правила | Направление | Действие | Назначение |
 |---|---|---|---|
-| `edge-gateway-wg1-peer-isolation` | `wg1 → wg1` | DROP | Изоляция клиентов друг от друга |
-| `edge-gateway-wg1-return` | `eth0 → wg1` | ACCEPT | Ответный established/related трафик |
-| `edge-gateway-wg1-egress` | `wg1 → eth0` | ACCEPT | Выход IPv4-клиентов в Интернет |
+| `edge-gateway-edge0-peer-isolation` | `edge0 → edge0` | DROP | Изоляция клиентов друг от друга |
+| `edge-gateway-edge0-return` | `eth0 → edge0` | ACCEPT | Ответный established/related трафик |
+| `edge-gateway-edge0-egress` | `edge0 → eth0` | ACCEPT | Выход IPv4-клиентов в Интернет |
 
 Правила ограничиваются адресным пространством WireGuard и указанными интерфейсами. Они не открывают произвольную пересылку между интерфейсами.
 
@@ -165,14 +167,14 @@ sudo /usr/local/sbin/edge-gateway-nft-rules remove
 Состояние контейнера и healthcheck:
 
 ~~~bash
-docker inspect edge-gateway   --format '{{.Name}} {{.State.Status}} {{.State.Health.Status}}'
+docker inspect edge-gateway --format '{{.Name}} {{.State.Status}} {{.State.Health.Status}}'
 ~~~
 
 Порт интерфейса и состояние WireGuard:
 
 ~~~bash
-docker exec edge-gateway wg show wg1 listen-port
-docker exec edge-gateway wg show wg1
+docker exec edge-gateway wg show edge0 listen-port
+docker exec edge-gateway wg show edge0
 ~~~
 
 Ожидаемый порт — UDP/443. Вывод `wg show` содержит сведения о подключённых клиентах и сетевых параметрах; не прикладывать его целиком к публичным issue и не сохранять в публичном репозитории.
@@ -180,7 +182,7 @@ docker exec edge-gateway wg show wg1
 Проверка интерфейса и маршрута:
 
 ~~~bash
-ip -brief address show wg1
+ip -brief address show edge0
 ip -4 route
 ~~~
 
@@ -196,7 +198,7 @@ journalctl -u edge-gateway-nft-rules.service -b --no-pager
 Перезапуск Docker кратковременно прерывает WireGuard и контейнерные приложения. После восстановления должны автоматически произойти следующие действия:
 
 1. Docker запускает контейнер WG-Easy.
-2. Контейнер восстанавливает интерфейс `wg1`.
+2. Контейнер восстанавливает интерфейс `edge0`.
 3. systemd повторно применяет nftables-правила.
 4. Клиентские WireGuard-сессии восстанавливаются после повторного handshake.
 
@@ -205,7 +207,7 @@ journalctl -u edge-gateway-nft-rules.service -b --no-pager
 ~~~bash
 systemctl is-active docker
 docker inspect edge-gateway --format '{{.State.Status}} {{.State.Health.Status}}'
-docker exec edge-gateway wg show wg1 listen-port
+docker exec edge-gateway wg show edge0 listen-port
 systemctl is-active edge-gateway-nft-rules.service
 nft -a list chain ip filter DOCKER-USER
 ~~~
@@ -231,4 +233,3 @@ nft -a list chain ip filter DOCKER-USER
 Резервные копии с ключами и клиентскими данными должны храниться только на VPS или в другом защищённом частном хранилище с ограниченными правами. Не загружать их в GitHub.
 
 В публичную документацию допустимо включать архитектуру, версии ПО, имена интерфейсов, порты приложений, пути к unit-файлам и команды диагностики. Не включать публичный IP VPS, реальное имя сайта, список пиров, имена клиентов, адреса клиентов, приватные ключи, пароли, токены и содержимое клиентских конфигов.
-
