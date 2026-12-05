@@ -16,7 +16,7 @@
 | WireGuard UDP | 443 | 8534 |
 | Web UI bind | `127.0.0.1:51822` | `127.0.0.1:51823` |
 | Nginx HTTPS panel | существующий TCP/8080 | TCP/8700 |
-| VPN IPv4 subnet | основная подсеть | отдельная подсеть `<ALT_VPN_CIDR>` |
+| VPN IPv4 subnet | основная подсеть | отдельная подсеть `10.9.0.0/24` |
 | Config/database | `/opt/edge-gateway/config` | `/opt/edge-gateway-alt/config` |
 
 Оба экземпляра работают в `network_mode: host`. Порты WireGuard не публикуются через Docker port mapping: WireGuard слушает непосредственно в сетевом пространстве имён VPS.
@@ -56,9 +56,9 @@ services:
       - SYS_MODULE
 ~~~
 
-Параметры первичной инициализации v15.5.0 задавались однократно при первом запуске: имя интерфейса `edge1`, порт 8534, адрес сервера `<ALT_VPN_SERVER_ADDRESS>`, подсеть `<ALT_VPN_CIDR>`, DNS и AllowedIPs `0.0.0.0/0`. Параметры первичной инициализации не следует повторно добавлять в Compose после завершения настройки.
+Параметры первичной инициализации v15.5.0 задавались однократно при первом запуске: имя интерфейса `edge1`, порт 8534, адрес сервера `<WG_HOST>`, подсеть `10.9.0.0/24`, DNS и AllowedIPs `0.0.0.0/0`. Параметры первичной инициализации не следует повторно добавлять в Compose после завершения настройки.
 
-Режим AmneziaWG для этого экземпляра явно выключен (`EXPERIMENTAL_AWG=false)): текущий этап проверяет именно обычный WireGuard на другом UDP-порту.
+Режим AmneziaWG для этого экземпляра явно выключен (`EXPERIMENTAL_AWG=false): текущий этап проверяет именно обычный WireGuard на другом UDP-порту.
 
 ## 3. Web UI и Nginx
 
@@ -105,7 +105,7 @@ sudo cat /root/edge-gateway-alt-initial-password.env
 
 ## 5. Маршрутизация, NAT и изоляция
 
-WG-Easy генерирует для `edge1` собственные PostUp/PostDown hooks: NAT для отдельной VPN-подсети, разрешение входящего UDP/8534 и правила пересылки интерфейса. Не редактировать сгенерированный `edge1.conf` вручную.
+WG-Easy генерирует для `edge1` собственные PostUp/PostDown hooks, включая NAT для отдельной VPN-подсети и разрешение входящего UDP/8534. Не редактировать сгенерированный `edge1.conf` вручную. Поскольку после запуска в активном nftables ruleset не обнаружилось отдельного NAT-правила для `10.9.0.0/24`, рабочий NAT реализован отдельным nftables helper в выделенной таблице `ip edge_gateway_alt_nat`.
 
 Дополнительно создан независимый host-side nftables helper:
 
@@ -118,7 +118,8 @@ Helper:
 - разрешает выход IPv4-трафика из `edge1` через `eth0`;
 - разрешает только established/related ответный трафик с `eth0` обратно в отдельную подсеть `edge1`;
 - блокирует обмен между пирами внутри `edge1`;
-- блокирует пересылку из `edge1` через другие интерфейсы и постороннюю пересылку в `edge1`, в том числе между `edge1` и `edge0`.
+- блокирует пересылку из `edge1` через другие интерфейсы и постороннюю пересылку в `edge1`, в том числе между `edge1` и `edge0`;
+- выполняет IPv4 masquerade только для `10.9.0.0/24` при выходе через `eth0` в отдельной таблице `ip edge_gateway_alt_nat` с приоритетом postrouting 101.
 
 Существующие правила основного интерфейса `edge0` helper не изменяет.
 
@@ -128,6 +129,7 @@ Helper:
 sudo systemctl is-enabled edge-gateway-alt-nft-rules.service
 sudo systemctl is-active edge-gateway-alt-nft-rules.service
 sudo nft -a list chain ip filter DOCKER-USER
+sudo nft -a list table ip edge_gateway_alt_nat
 ~~~
 
 При перезапуске Docker systemd повторно применяет helper после запуска Docker, как и для основной конфигурации.
