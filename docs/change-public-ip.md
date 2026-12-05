@@ -442,7 +442,7 @@ sudo certbot certificates
 
 - `/etc/nginx/sites-available/edge-services`;
 - `/etc/nginx/sites-available/wgeasy`;
-- `/etc/nginx/sites-available/riverhome-acme`.
+- `/etc/nginx/sites-available/<HTTP_ACME_VHOST_FILE>`.
 
 Ожидаемая конфигурация использует `server_name <PUBLIC_HOST>` и сертификат домена. Если Nginx слушает `listen 443 ssl;` или другой wildcard/port listener, отдельная замена IP не нужна.
 
