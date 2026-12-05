@@ -68,7 +68,7 @@ TCP/443 используется Nginx для каталога сервисов.
 
 - сервисные virtual hosts: `/etc/nginx/sites-available/edge-services`;
 - Web UI WG-Easy: `/etc/nginx/sites-available/wgeasy`;
-- HTTP-01 challenge и перенаправление HTTP → HTTPS: `/etc/nginx/sites-available/riverhome-acme`;
+- HTTP-01 challenge и перенаправление HTTP → HTTPS: `/etc/nginx/sites-available/<HTTP_ACME_VHOST_FILE>`;
 - каталог сервисов: `/var/www/edge-gateway/index.html`;
 - файл Basic Auth: `/etc/nginx/.htpasswd`.
 
