@@ -6,7 +6,8 @@
 
 ## Документация
 
-- [WireGuard на VPS: WG-Easy v15 и доступ к домашней сети](docs/vps-to-keenetic-via-wg-easy.md) — WG-Easy v15.5.0 в host network mode, интерфейс wg1, UDP/443, nftables-изоляция клиентов, автоприменение правил после перезапуска Docker и диагностика.
+- [WireGuard на VPS: WG-Easy v15 и доступ к домашней сети](docs/vps-to-keenetic-via-wg-easy.md) — WG-Easy v15.5.0 в host network mode, интерфейс edge0, UDP/443, nftables-изоляция клиентов, автоприменение правил после перезапуска Docker и диагностика.
+- [Два публичных IPv4: резервный доступ к WireGuard](docs/dual-public-ip-wg-failover.md) — два постоянных публичных IP на одном VPS, административный и WG-домены, проверка дополнительного IP без перезапуска сети и аварийное переключение WG Endpoint через DNS.
 - [Первоначальная настройка подключения](docs/initial-connection-setup.md) — пошаговая установка чистого WG-Easy v15.5.0 на Ubuntu 26.04 LTS без переноса настроек и создания пиров.
 - [Публикация домашних сервисов через HTTPS на VPS](docs/vps-media-services-https.md) — Nginx reverse proxy, таблица внешних и внутренних портов, Basic Auth, TLS и переадресация на домашнем маршрутизаторе.
 - [Замена публичного IP VPS без смены домена](docs/change-public-ip.md) — поэтапное добавление нового IPv4, проверки до переключения DNS, WireGuard/WG-Easy, Gluetun и MTProto, отвязка старого IP и план отката.
