@@ -125,6 +125,16 @@ sysctl net.ipv4.ip_forward
 
 WG-Easy создаёт штатные правила NAT для выхода VPN-клиентов в Интернет. Дополнительно Docker на хосте использует nftables и цепочку `ip filter DOCKER-USER`. Поскольку политика цепочки FORWARD может запрещать пересылку по умолчанию, отдельная host-side служба устанавливает три ограниченных правила.
 
+**Особенность firewall backend на текущем VPS (проверено 2026-12-13):** команда `iptables` использует backend `nf_tables`, но WG-Easy MASQUERADE для подсетей основного `edge0` и дополнительного `edge1` фактически присутствует в таблице `nat` backend `iptables-legacy`. Поэтому просмотр только `nft list ruleset` или только `iptables -t nat -S` недостаточен для аудита полного NAT. Для read-only проверки сравнивать оба backend:
+
+```bash
+iptables --version
+iptables -t nat -S
+iptables-legacy -t nat -S
+```
+
+В проверенном состоянии `iptables --version` показывал `nf_tables`, а `iptables-legacy -t nat -S` содержал MASQUERADE для VPN-подсетей `edge0` и `edge1` при выходе через `eth0`. Не мигрировать backend и не переносить правила между nftables и iptables-legacy в рамках обычного обслуживания без отдельного плана и проверки последствий.
+
 | Комментарий правила | Направление | Действие | Назначение |
 |---|---|---|---|
 | `edge-gateway-edge0-peer-isolation` | `edge0 → edge0` | DROP | Изоляция клиентов друг от друга |
